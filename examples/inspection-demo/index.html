@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>变电设备巡检工单管理后台 - AI 交互式原型实战参考</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#EBF5FF',
+              100: '#D6EBFF',
+              500: '#1677FF',
+              600: '#0958D9',
+              700: '#003EB3',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --primary: #1677FF;
+      --bg-page: #F5F7FA;
+      --border-subtle: #E5E7EB;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background-color: var(--bg-page);
+      color: #1F2937;
+    }
+    /* 抽屉滑入动效 */
+    .drawer-panel {
+      transform: translateX(100%);
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .drawer-open .drawer-panel {
+      transform: translateX(0);
+    }
+    /* 骨架屏呼吸动画 */
+    @keyframes shimmer {
+      0% { opacity: 0.45; }
+      50% { opacity: 0.9; }
+      100% { opacity: 0.45; }
+    }
+    .skeleton-pulse {
+      animation: shimmer 1.4s ease-in-out infinite;
+    }
+    /* 滚动条优化 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- 顶部原型演示提示条（可选关闭） -->
+  <div id="protoBanner" class="bg-slate-900 text-slate-200 text-xs px-4 py-1.5 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2 flex-wrap">
+      <span class="px-1.5 py-0.5 rounded bg-brand-500 text-white font-medium">原型演示 Demo</span>
+      <span>本文件为《AI 生成可交互 HTML 原型实战指南》配套成品，支持真实搜索筛选、新建工单、抽屉审批、二次确认删除及右下角边界态切换。</span>
+    </div>
+    <button onclick="document.getElementById('protoBanner').classList.add('hidden')" class="text-slate-400 hover:text-white shrink-0" title="隐藏提示条">
+      <i data-lucide="x" class="w-3.5 h-3.5"></i>
+    </button>
+  </div>
+
+  <!-- 主应用容器 -->
+  <div class="flex flex-1 min-h-0">
+    <!-- 左侧导航栏 -->
+    <aside class="w-60 bg-white border-r border-slate-200 flex-col shrink-0 hidden md:flex">
+      <div class="h-14 px-5 flex items-center gap-2.5 border-b border-slate-100">
+        <div class="w-8 h-8 rounded-lg bg-brand-500 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="zap" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <div class="text-sm font-semibold text-slate-900 leading-tight">电网智巡平台</div>
+          <div class="text-[11px] text-slate-400">变电设备运维中心</div>
+        </div>
+      </div>
+
+      <nav class="p-3 space-y-1 flex-1">
+        <button data-nav="orders" onclick="switchPage('orders')" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors bg-brand-50 text-brand-600">
+          <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+          <span>巡检工单管理</span>
+          <span id="navPendingBadge" class="ml-auto text-xs px-1.5 py-0.5 rounded-full bg-brand-500 text-white">0</span>
+        </button>
+        <button data-nav="devices" onclick="switchPage('devices')" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors">
+          <i data-lucide="cpu" class="w-4 h-4"></i>
+          <span>变电设备台账</span>
+        </button>
+        <button data-nav="analytics" onclick="switchPage('analytics')" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span>缺陷统计概览</span>
+        </button>
+      </nav>
+
+      <div class="p-3 border-t border-slate-100">
+        <div class="flex items-center gap-2.5 px-2 py-1.5 rounded-lg bg-slate-50">
+          <div class="w-8 h-8 rounded-full bg-blue-100 text-brand-600 font-semibold text-xs flex items-center justify-center">陈</div>
+          <div class="min-w-0">
+            <div class="text-xs font-medium text-slate-800 truncate">陈志强</div>
+            <div class="text-[11px] text-slate-400 truncate">运维一班 · 班长</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 右侧主内容区 -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- 顶部栏 -->
+      <header class="h-14 bg-white border-b border-slate-200 px-4 md:px-6 flex items-center justify-between gap-4 shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="flex md:hidden items-center gap-1.5">
+            <button onclick="switchPage('orders')" class="text-xs px-2 py-1 rounded bg-brand-50 text-brand-600 font-medium">工单</button>
+            <button onclick="switchPage('devices')" class="text-xs px-2 py-1 rounded text-slate-600 hover:bg-slate-100">台账</button>
+            <button onclick="switchPage('analytics')" class="text-xs px-2 py-1 rounded text-slate-600 hover:bg-slate-100">统计</button>
+          </div>
+          <div class="hidden md:flex items-center gap-2 text-sm text-slate-500">
+            <span>运维工作台</span>
+            <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400"></i>
+            <span id="breadcrumbCurrent" class="font-medium text-slate-800">巡检工单管理</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <span class="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            江北供电区 · 运行正常
+          </span>
+          <button onclick="showToast('暂无新的系统调度通知', 'info')" class="relative p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors" title="系统通知">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+            <span class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-red-500"></span>
+          </button>
+        </div>
+      </header>
+
+      <!-- 页面内容容器 -->
+      <main class="flex-1 p-4 md:p-6 overflow-y-auto">
+
+        <!-- ==================== 页面一：巡检工单管理 ==================== -->
+        <section id="page-orders" class="space-y-5 max-w-[1440px] mx-auto">
+          <!-- KPI 概览卡片（支持点击快速按状态筛选） -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div onclick="quickFilterStatus('ALL')" class="kpi-card cursor-pointer bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm hover:border-brand-500/60 transition-all" data-kpi="ALL">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-500">工单总数</span>
+                <span class="w-8 h-8 rounded-lg bg-blue-50 text-brand-500 flex items-center justify-center">
+                  <i data-lucide="layers" class="w-4 h-4"></i>
+                </span>
+              </div>
+              <div id="kpiTotal" class="mt-2 text-2xl font-bold text-slate-900">0</div>
+              <div class="mt-1 text-xs text-slate-400">点击查看全部工单</div>
+            </div>
+
+            <div onclick="quickFilterStatus('待派单')" class="kpi-card cursor-pointer bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm hover:border-amber-400 transition-all" data-kpi="待派单">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-500">待派单</span>
+                <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                  <i data-lucide="clock" class="w-4 h-4"></i>
+                </span>
+              </div>
+              <div id="kpiPending" class="mt-2 text-2xl font-bold text-amber-600">0</div>
+              <div class="mt-1 text-xs text-slate-400">需班长尽快分派处理</div>
+            </div>
+
+            <div onclick="quickFilterStatus('ACTIVE')" class="kpi-card cursor-pointer bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm hover:border-blue-400 transition-all" data-kpi="ACTIVE">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-500">现场消缺中</span>
+                <span class="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center">
+                  <i data-lucide="wrench" class="w-4 h-4"></i>
+                </span>
+              </div>
+              <div id="kpiProcessing" class="mt-2 text-2xl font-bold text-sky-600">0</div>
+              <div class="mt-1 text-xs text-slate-400">含现场检修与待复核</div>
+            </div>
+
+            <div onclick="quickFilterStatus('已闭环')" class="kpi-card cursor-pointer bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm hover:border-emerald-400 transition-all" data-kpi="已闭环">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-500">已闭环归档</span>
+                <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                </span>
+              </div>
+              <div id="kpiClosed" class="mt-2 text-2xl font-bold text-emerald-600">0</div>
+              <div class="mt-1 text-xs text-slate-400">本月闭环率 <span id="kpiCloseRate" class="font-medium text-emerald-600">0%</span></div>
+            </div>
+          </div>
+
+          <!-- 筛选与主操作栏 -->
+          <div class="bg-white rounded-xl border border-slate-200/80 shadow-sm">
+            <div class="p-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2.5 flex-1">
+                <!-- 关键词搜索 -->
+                <div class="relative w-full sm:w-64">
+                  <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                  <input id="searchInput" type="text" placeholder="搜索工单编号、设备名或负责人..." oninput="applyFilters()" class="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 transition-all" />
+                </div>
+
+                <!-- 状态下拉 -->
+                <select id="statusFilter" onchange="applyFilters()" class="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:border-brand-500">
+                  <option value="ALL">全部状态</option>
+                  <option value="待派单">待派单</option>
+                  <option value="ACTIVE">现场消缺中（含待复核）</option>
+                  <option value="处理中">处理中</option>
+                  <option value="待复核">待复核</option>
+                  <option value="已闭环">已闭环</option>
+                </select>
+
+                <!-- 告警级别下拉 -->
+                <select id="levelFilter" onchange="applyFilters()" class="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:border-brand-500">
+                  <option value="ALL">全部告警级别</option>
+                  <option value="紧急">紧急缺陷</option>
+                  <option value="重要">重要缺陷</option>
+                  <option value="一般">一般缺陷</option>
+                </select>
+
+                <button onclick="resetFilters()" class="px-3 py-2 text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors">
+                  重置
+                </button>
+              </div>
+
+              <!-- 主操作按钮 -->
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="openCreateModal()" class="inline-flex items-center gap-1.5 px-4 py-2 bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium rounded-lg shadow-sm transition-colors">
+                  <i data-lucide="plus" class="w-4 h-4"></i>
+                  <span>新建巡检任务</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 表格内容区（支持 正常 / 空态 / 加载中 / 无权限 4 种演示态） -->
+            <div id="tableContainer" class="overflow-x-auto">
+              <!-- JS 动态渲染 -->
+            </div>
+
+            <!-- 底部分页栏 -->
+            <div id="paginationBar" class="px-4 py-3 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+              <div id="paginationInfo">共 0 条记录</div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="showToast('当前已为第 1 页', 'info')" class="px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50 disabled:opacity-40">上一页</button>
+                <span class="px-2.5 py-1 rounded bg-brand-500 text-white font-medium">1</span>
+                <button onclick="showToast('当前仅 1 页数据', 'info')" class="px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50">下一页</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 页面二：变电设备台账 ==================== -->
+        <section id="page-devices" class="hidden space-y-4 max-w-[1440px] mx-auto">
+          <div class="bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="text-base font-semibold text-slate-900">重点监控变电设备台账</h2>
+                <p class="text-xs text-slate-500 mt-0.5">支持直接针对异常设备一键发起巡检派单</p>
+              </div>
+              <button onclick="switchPage('orders')" class="text-xs text-brand-600 hover:underline">返回工单列表 →</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="deviceGrid"></div>
+          </div>
+        </section>
+
+        <!-- ==================== 页面三：缺陷统计概览 ==================== -->
+        <section id="page-analytics" class="hidden space-y-4 max-w-[1440px] mx-auto">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm">
+              <h3 class="text-sm font-semibold text-slate-900 mb-4">按告警级别分布（实时联动当前工单）</h3>
+              <div id="levelBars" class="space-y-4"></div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm">
+              <h3 class="text-sm font-semibold text-slate-900 mb-4">按工单状态分布</h3>
+              <div id="statusBars" class="space-y-4"></div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== 任务详情右侧抽屉 ==================== -->
+  <div id="detailDrawer" class="fixed inset-0 z-40 hidden">
+    <div onclick="closeDetailDrawer()" class="absolute inset-0 bg-slate-900/35 backdrop-blur-[1px] transition-opacity"></div>
+    <div class="drawer-panel absolute top-0 right-0 h-full w-full max-w-xl bg-white shadow-2xl flex flex-col">
+      <!-- 抽屉头部 -->
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="drawerId" class="text-xs font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded"></span>
+            <span id="drawerStatusBadge"></span>
+          </div>
+          <h3 id="drawerTitle" class="text-base font-semibold text-slate-900 mt-1.5"></h3>
+        </div>
+        <button onclick="closeDetailDrawer()" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- 抽屉主体（第 2 轮微调后：两列网格 + 充足留白 + 醒目告警色标） -->
+      <div class="flex-1 overflow-y-auto p-6 space-y-6">
+        <!-- 基础信息卡片 -->
+        <div class="bg-slate-50/80 rounded-xl border border-slate-200/80 p-4">
+          <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">基础信息</div>
+          <div class="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
+            <div>
+              <div class="text-xs text-slate-400 mb-1">告警级别</div>
+              <div id="drawerLevel"></div>
+            </div>
+            <div>
+              <div class="text-xs text-slate-400 mb-1">所属变电站</div>
+              <div id="drawerStation" class="font-medium text-slate-800"></div>
+            </div>
+            <div>
+              <div class="text-xs text-slate-400 mb-1">责任班组 / 负责人</div>
+              <div id="drawerOwner" class="font-medium text-slate-800"></div>
+            </div>
+            <div>
+              <div class="text-xs text-slate-400 mb-1">计划消缺截止</div>
+              <div id="drawerDeadline" class="font-medium text-slate-800"></div>
+            </div>
+            <div class="col-span-2 pt-2 border-t border-slate-200/70">
+              <div class="text-xs text-slate-400 mb-1">缺陷现象与巡检记录</div>
+              <p id="drawerDesc" class="text-slate-700 leading-relaxed"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 处理进度时间轴 -->
+        <div>
+          <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-4">处理进度时间轴</div>
+          <ol id="drawerTimeline" class="relative border-l-2 border-slate-200 ml-2 space-y-5"></ol>
+        </div>
+
+        <!-- 驳回原因快捷输入区（点击驳回时展开） -->
+        <div id="rejectBox" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-2.5">
+          <label class="block text-xs font-medium text-amber-800">请输入驳回重派说明（将记入处理时间轴）：</label>
+          <textarea id="rejectReason" rows="2" placeholder="例如：现场红外复测照片不清晰，请补充三相温差对比图后再申请闭环。" class="w-full text-sm p-2.5 bg-white border border-amber-300 rounded-lg focus:outline-none focus:border-amber-500"></textarea>
+          <div class="flex justify-end gap-2">
+            <button onclick="toggleRejectBox(false)" class="px-3 py-1.5 text-xs text-slate-600 hover:bg-amber-100 rounded-lg">取消</button>
+            <button onclick="confirmReject()" class="px-3 py-1.5 text-xs bg-amber-600 hover:bg-amber-700 text-white font-medium rounded-lg">确认驳回</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 抽屉底部操作区 -->
+      <div id="drawerFooter" class="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0">
+        <button onclick="closeDetailDrawer()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200/70 rounded-lg transition-colors">关闭</button>
+        <div id="drawerActionButtons" class="flex items-center gap-2.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 新建巡检任务弹窗 ==================== -->
+  <div id="createModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div onclick="closeCreateModal()" class="absolute inset-0 bg-slate-900/40 backdrop-blur-[1px]"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-base font-semibold text-slate-900">新建设备巡检任务</h3>
+        <button onclick="closeCreateModal()" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="createForm" onsubmit="submitCreateForm(event)" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">设备名称 <span class="text-red-500">*</span></label>
+          <input id="fDevice" type="text" placeholder="例如：110kV 青山变电站 1#主变冷却风扇" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-brand-500" />
+          <p id="errDevice" class="hidden text-xs text-red-500 mt-1">请填写巡检设备名称</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">所属变电站 <span class="text-red-500">*</span></label>
+            <select id="fStation" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-brand-500">
+              <option value="110kV 青山变电站">110kV 青山变电站</option>
+              <option value="220kV 滨江枢纽站">220kV 滨江枢纽站</option>
+              <option value="110kV 高新科技园站">110kV 高新科技园站</option>
+              <option value="35kV 城东配电所">35kV 城东配电所</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">告警级别 <span class="text-red-500">*</span></label>
+            <select id="fLevel" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-brand-500">
+              <option value="紧急">紧急（24h 内消缺）</option>
+              <option value="重要" selected>重要（3 日内消缺）</option>
+              <option value="一般">一般（结合停电计划）</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">指派负责人 <span class="text-red-500">*</span></label>
+            <input id="fOwner" type="text" placeholder="例如：林晓峰（高压试验班）" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-brand-500" />
+            <p id="errOwner" class="hidden text-xs text-red-500 mt-1">请填写负责人姓名</p>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">计划完成日期</label>
+            <input id="fDeadline" type="date" value="2026-12-22" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-brand-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">缺陷描述与巡检要求 <span class="text-red-500">*</span></label>
+          <textarea id="fDesc" rows="3" placeholder="描述巡检异常现象、红外测温数值或需复核的具体项目..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-brand-500"></textarea>
+          <p id="errDesc" class="hidden text-xs text-red-500 mt-1">请简要描述缺陷内容</p>
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2.5 border-t border-slate-100">
+          <button type="button" onclick="closeCreateModal()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">取消</button>
+          <button type="submit" class="px-4 py-2 text-sm bg-brand-500 hover:bg-brand-600 text-white font-medium rounded-lg shadow-sm">提交并派发</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 删除二次确认弹窗（第 1 轮微调成果） ==================== -->
+  <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div onclick="closeDeleteModal()" class="absolute inset-0 bg-slate-900/40 backdrop-blur-[1px]"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h4 class="text-base font-semibold text-slate-900">确认删除该巡检工单？</h4>
+          <p id="deleteModalText" class="text-sm text-slate-500 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="mt-6 flex justify-end gap-2.5">
+        <button onclick="closeDeleteModal()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">取消</button>
+        <button onclick="confirmDeleteTask()" class="px-4 py-2 text-sm bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg">确认删除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 隐蔽的原型边界状态切换器 ==================== -->
+  <div class="fixed bottom-4 right-4 z-30">
+    <div class="bg-slate-900/90 backdrop-blur text-white rounded-full shadow-lg px-3 py-1.5 flex items-center gap-1.5 text-xs border border-slate-700">
+      <span class="text-slate-400 pl-1 hidden sm:inline">原型状态：</span>
+      <button onclick="setProtoState('normal')" data-pstate="normal" class="pstate-btn px-2.5 py-1 rounded-full bg-brand-500 text-white font-medium transition-colors">正常数据</button>
+      <button onclick="setProtoState('empty')" data-pstate="empty" class="pstate-btn px-2.5 py-1 rounded-full text-slate-300 hover:text-white transition-colors">空数据</button>
+      <button onclick="setProtoState('loading')" data-pstate="loading" class="pstate-btn px-2.5 py-1 rounded-full text-slate-300 hover:text-white transition-colors">加载中</button>
+      <button onclick="setProtoState('forbidden')" data-pstate="forbidden" class="pstate-btn px-2.5 py-1 rounded-full text-slate-300 hover:text-white transition-colors">无权限</button>
+    </div>
+  </div>
+
+  <!-- Toast 容器 -->
+  <div id="toastContainer" class="fixed top-16 right-6 z-50 space-y-2 pointer-events-none"></div>
+
+  <script>
+    // ==================== 真实业务模拟数据 ====================
+    let tasks = [
+      {
+        id: 'XJ-20261218-001',
+        device: '220kV 滨江枢纽站 2#主变高压侧 B 相套管',
+        station: '220kV 滨江枢纽站',
+        level: '紧急',
+        owner: '林晓峰（高压试验班）',
+        status: '待复核',
+        deadline: '2026-12-19',
+        desc: '红外特巡发现 B 相套管线夹接头发热，最高温度 94.2℃，较 A/C 相温差达 31.5K，已达紧急缺陷标准，已完成临时负荷转移与紧固处理，等待班长复核闭环。',
+        timeline: [
+          { time: '2026-12-18 08:40', actor: '周明远（巡检员）', action: '发起巡检工单并上传红外测温图谱' },
+          { time: '2026-12-18 09:05', actor: '陈志强（运维一班班长）', action: '派发至高压试验班林晓峰紧急消缺' },
+          { time: '2026-12-18 13:20', actor: '林晓峰（高压试验班）', action: '完成线夹打磨与力矩紧固，复测温度降至 46.8℃，提交复核' }
+        ]
+      },
+      {
+        id: 'XJ-20261218-002',
+        device: '110kV 青山变电站 10kV 开关柜 103 断路器',
+        station: '110kV 青山变电站',
+        level: '重要',
+        owner: '赵建国（继保运维班）',
+        status: '处理中',
+        deadline: '2026-12-20',
+        desc: '超声波局放检测检测到柜内存在间歇性放电声响（幅值 26dB），怀疑触头盒绝缘老化，需安排带电检测复测与消缺。',
+        timeline: [
+          { time: '2026-12-18 09:15', actor: '孙丽娜（巡检员）', action: '带电局放巡检发现异常，创建工单' },
+          { time: '2026-12-18 09:42', actor: '陈志强（运维一班班长）', action: '已派单至赵建国跟进处理' }
+        ]
+      },
+      {
+        id: 'XJ-20261218-003',
+        device: '110kV 高新科技园站 GIS 组合电器 2#气室',
+        station: '110kV 高新科技园站',
+        level: '紧急',
+        owner: '待指派',
+        status: '待派单',
+        deadline: '2026-12-19',
+        desc: 'SF6 密度继电器远程告警：2#气室气压由 0.60MPa 降至 0.53MPa（接近闭锁预警值），需立即组织检漏与补气。',
+        timeline: [
+          { time: '2026-12-18 10:12', actor: '在线监测系统', action: '自动触发 SF6 低气压告警并生成待派工单' }
+        ]
+      },
+      {
+        id: 'XJ-20261217-019',
+        device: '35kV 城东配电所 1#电容器组室外构架',
+        station: '35kV 城东配电所',
+        level: '一般',
+        owner: '吴海涛（配电抢修班）',
+        status: '已闭环',
+        deadline: '2026-12-18',
+        desc: '巡视发现 1#电容器组北侧防鸟刺松动倾斜，存在小动物短路隐患，已完成紧固复位。',
+        timeline: [
+          { time: '2026-12-17 14:20', actor: '周明远（巡检员）', action: '日常巡视发现缺陷并上报' },
+          { time: '2026-12-17 16:50', actor: '吴海涛（配电抢修班）', action: '现场紧固防鸟刺并拍照上传' },
+          { time: '2026-12-18 08:30', actor: '陈志强（运维一班班长）', action: '验收合格，确认闭环归档' }
+        ]
+      },
+      {
+        id: 'XJ-20261217-015',
+        device: '220kV 滨江枢纽站 直流系统 2#蓄电池组',
+        station: '220kV 滨江枢纽站',
+        level: '重要',
+        owner: '钱伟（直流专业组）',
+        status: '待复核',
+        deadline: '2026-12-20',
+        desc: '核对性放电测试发现第 38 号单体电池内阻超标（偏离均值 42%），已完成备品更换与均衡充电。',
+        timeline: [
+          { time: '2026-12-17 11:00', actor: '钱伟（直流专业组）', action: '例行测试发现异常单体并登记工单' },
+          { time: '2026-12-18 11:30', actor: '钱伟（直流专业组）', action: '更换同型号蓄电池，电压恢复正常，申请闭环' }
+        ]
+      },
+      {
+        id: 'XJ-20261216-008',
+        device: '110kV 青山变电站 1#主变呼吸器硅胶罐',
+        station: '110kV 青山变电站',
+        level: '一般',
+        owner: '刘洋（运维一班）',
+        status: '已闭环',
+        deadline: '2026-12-17',
+        desc: '呼吸器变色硅胶受潮变粉超过 2/3，已更换新硅胶并检查油封杯油位正常。',
+        timeline: [
+          { time: '2026-12-16 15:10', actor: '刘洋（运维一班）', action: '登记一般缺陷并领用硅胶耗材' },
+          { time: '2026-12-17 09:40', actor: '陈志强（运维一班班长）', action: '复核现场照片，确认闭环' }
+        ]
+      }
+    ];
+
+    const devices = [
+      { name: '220kV 滨江枢纽站 2#主变', code: 'DEV-BJ-002', station: '220kV 滨江枢纽站', health: '需关注', temp: '46.8℃', lastCheck: '2026-12-18' },
+      { name: '110kV 青山变电站 103 断路器', code: 'DEV-QS-103', station: '110kV 青山变电站', health: '缺陷处理中', temp: '38.2℃', lastCheck: '2026-12-18' },
+      { name: '110kV 高新科技园站 GIS 2#气室', code: 'DEV-GX-204', station: '110kV 高新科技园站', health: '告警', temp: '0.53MPa', lastCheck: '2026-12-18' },
+      { name: '35kV 城东配电所 1#电容器组', code: 'DEV-CD-011', station: '35kV 城东配电所', health: '正常', temp: '29.4℃', lastCheck: '2026-12-17' },
+      { name: '220kV 滨江枢纽站 2#蓄电池组', code: 'DEV-BJ-DC2', station: '220kV 滨江枢纽站', health: '正常', temp: '24.1℃', lastCheck: '2026-12-18' },
+      { name: '110kV 青山变电站 1#主变', code: 'DEV-QS-001', station: '110kV 青山变电站', health: '正常', temp: '41.0℃', lastCheck: '2026-12-17' }
+    ];
+
+    let protoState = 'normal'; // normal | empty | loading | forbidden
+    let activeDrawerTaskId = null;
+    let pendingDeleteTaskId = null;
+    let seqCounter = 4;
+
+    // ==================== 徽标样式工具 ====================
+    function renderLevelBadge(level) {
+      const map = {
+        '紧急': 'bg-red-50 text-red-700 border-red-200 ring-1 ring-red-500/10',
+        '重要': 'bg-orange-50 text-orange-700 border-orange-200',
+        '一般': 'bg-blue-50 text-blue-700 border-blue-200'
+      };
+      const dot = {
+        '紧急': 'bg-red-500',
+        '重要': 'bg-orange-500',
+        '一般': 'bg-blue-500'
+      };
+      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${map[level] || map['一般']}">
+        <span class="w-1.5 h-1.5 rounded-full ${dot[level] || dot['一般']}"></span>${level}
+      </span>`;
+    }
+
+    function renderStatusBadge(status) {
+      const map = {
+        '待派单': 'bg-amber-50 text-amber-700 border-amber-200',
+        '处理中': 'bg-sky-50 text-sky-700 border-sky-200',
+        '待复核': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+        '已闭环': 'bg-emerald-50 text-emerald-700 border-emerald-200'
+      };
+      return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium border ${map[status] || ''}">${status}</span>`;
+    }
+
+    // ==================== 页面导航切换 ====================
+    function switchPage(page) {
+      ['orders', 'devices', 'analytics'].forEach(p => {
+        document.getElementById(`page-${p}`).classList.toggle('hidden', p !== page);
+      });
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        const active = btn.dataset.nav === page;
+        btn.classList.toggle('bg-brand-50', active);
+        btn.classList.toggle('text-brand-600', active);
+        btn.classList.toggle('text-slate-600', !active);
+      });
+      const titles = { orders: '巡检工单管理', devices: '变电设备台账', analytics: '缺陷统计概览' };
+      document.getElementById('breadcrumbCurrent').textContent = titles[page];
+      if (page === 'devices') renderDevices();
+      if (page === 'analytics') renderAnalytics();
+      lucide.createIcons();
+    }
+
+    // ==================== KPI 计算与快捷筛选 ====================
+    function updateKPIs() {
+      const total = tasks.length;
+      const pending = tasks.filter(t => t.status === '待派单').length;
+      const processing = tasks.filter(t => t.status === '处理中' || t.status === '待复核').length;
+      const closed = tasks.filter(t => t.status === '已闭环').length;
+      const rate = total ? Math.round((closed / total) * 100) : 0;
+
+      document.getElementById('kpiTotal').textContent = total;
+      document.getElementById('kpiPending').textContent = pending;
+      document.getElementById('kpiProcessing').textContent = processing;
+      document.getElementById('kpiClosed').textContent = closed;
+      document.getElementById('kpiCloseRate').textContent = `${rate}%`;
+      document.getElementById('navPendingBadge').textContent = pending + tasks.filter(t => t.status === '待复核').length;
+    }
+
+    function quickFilterStatus(status) {
+      if (protoState !== 'normal') {
+        protoState = 'normal';
+        updateProtoButtons();
+      }
+      document.getElementById('statusFilter').value = status;
+      applyFilters();
+      const label = status === 'ALL' ? '全部' : (status === 'ACTIVE' ? '现场消缺中（含待复核）' : status);
+      showToast(`已快捷筛选「${label}」工单`, 'info');
+    }
+
+    // ==================== 筛选与表格渲染 ====================
+    function getFilteredTasks() {
+      const kw = document.getElementById('searchInput').value.trim().toLowerCase();
+      const status = document.getElementById('statusFilter').value;
+      const level = document.getElementById('levelFilter').value;
+      return tasks.filter(t => {
+        const matchKw = !kw || t.id.toLowerCase().includes(kw) || t.device.toLowerCase().includes(kw) || t.owner.toLowerCase().includes(kw);
+        const matchStatus = status === 'ALL'
+          || (status === 'ACTIVE' ? (t.status === '处理中' || t.status === '待复核') : t.status === status);
+        const matchLevel = level === 'ALL' || t.level === level;
+        return matchKw && matchStatus && matchLevel;
+      });
+    }
+
+    function applyFilters() {
+      renderTable();
+    }
+
+    function resetFilters() {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('statusFilter').value = 'ALL';
+      document.getElementById('levelFilter').value = 'ALL';
+      renderTable();
+      showToast('已重置所有筛选条件', 'info');
+    }
+
+    function renderTable() {
+      const container = document.getElementById('tableContainer');
+      const paginationBar = document.getElementById('paginationBar');
+      updateKPIs();
+
+      // 状态 1：加载中骨架屏
+      if (protoState === 'loading') {
+        paginationBar.classList.add('hidden');
+        container.innerHTML = `
+          <div class="p-6 space-y-4">
+            ${[1, 2, 3, 4, 5].map(() => `
+              <div class="flex items-center gap-4 skeleton-pulse">
+                <div class="h-4 w-32 bg-slate-200 rounded"></div>
+                <div class="h-4 flex-1 bg-slate-200 rounded"></div>
+                <div class="h-5 w-16 bg-slate-200 rounded-full"></div>
+                <div class="h-4 w-28 bg-slate-200 rounded"></div>
+                <div class="h-5 w-16 bg-slate-200 rounded"></div>
+              </div>
+            `).join('')}
+          </div>`;
+        return;
+      }
+
+      // 状态 2：无权限
+      if (protoState === 'forbidden') {
+        paginationBar.classList.add('hidden');
+        container.innerHTML = `
+          <div class="py-16 px-4 text-center">
+            <div class="w-12 h-12 rounded-full bg-red-50 text-red-500 flex items-center justify-center mx-auto mb-3">
+              <i data-lucide="shield-alert" class="w-6 h-6"></i>
+            </div>
+            <h4 class="text-sm font-semibold text-slate-900">暂无该供电区工单查看权限</h4>
+            <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">当前账号仅拥有「城东配电所」只读权限。如需查看全区巡检任务，请联系调度管理员开通数据域权限。</p>
+            <button onclick="setProtoState('normal')" class="mt-4 px-4 py-2 text-xs bg-brand-500 hover:bg-brand-600 text-white rounded-lg font-medium">切换回正常演示数据</button>
+          </div>`;
+        lucide.createIcons();
+        return;
+      }
+
+      const list = protoState === 'empty' ? [] : getFilteredTasks();
+
+      // 状态 3：空数据
+      if (list.length === 0) {
+        paginationBar.classList.add('hidden');
+        container.innerHTML = `
+          <div class="py-16 px-4 text-center">
+            <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+              <i data-lucide="inbox" class="w-6 h-6"></i>
+            </div>
+            <h4 class="text-sm font-semibold text-slate-800">暂无匹配的巡检任务</h4>
+            <p class="text-xs text-slate-500 mt-1">可以尝试清空筛选条件，或直接新建一条巡检派单任务。</p>
+            <div class="mt-4 flex items-center justify-center gap-2">
+              <button onclick="setProtoState('normal'); resetFilters();" class="px-3.5 py-1.5 text-xs border border-slate-200 text-slate-600 hover:bg-slate-50 rounded-lg">恢复默认数据</button>
+              <button onclick="setProtoState('normal'); openCreateModal();" class="px-3.5 py-1.5 text-xs bg-brand-500 hover:bg-brand-600 text-white rounded-lg font-medium">新建巡检任务</button>
+            </div>
+          </div>`;
+        lucide.createIcons();
+        return;
+      }
+
+      // 状态 4：正常数据表格
+      paginationBar.classList.remove('hidden');
+      document.getElementById('paginationInfo').textContent = `显示第 1 - ${list.length} 条，共 ${list.length} 条巡检记录`;
+
+      container.innerHTML = `
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50/90 border-b border-slate-200/80 text-xs font-semibold text-slate-500">
+              <th class="py-3 px-4 whitespace-nowrap">任务编号</th>
+              <th class="py-3 px-4 min-w-[240px]">设备名称</th>
+              <th class="py-3 px-4 whitespace-nowrap">告警级别</th>
+              <th class="py-3 px-4 whitespace-nowrap">负责人</th>
+              <th class="py-3 px-4 whitespace-nowrap">状态</th>
+              <th class="py-3 px-4 whitespace-nowrap">计划截止</th>
+              <th class="py-3 px-4 whitespace-nowrap text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-sm">
+            ${list.map(t => `
+              <tr onclick="openDetailDrawer('${t.id}')" class="hover:bg-blue-50/40 cursor-pointer transition-colors group">
+                <td class="py-3.5 px-4 font-mono text-xs text-slate-600 whitespace-nowrap">${t.id}</td>
+                <td class="py-3.5 px-4">
+                  <div class="font-medium text-slate-900 group-hover:text-brand-600 transition-colors">${t.device}</div>
+                  <div class="text-xs text-slate-400 mt-0.5">${t.station}</div>
+                </td>
+                <td class="py-3.5 px-4 whitespace-nowrap">${renderLevelBadge(t.level)}</td>
+                <td class="py-3.5 px-4 text-slate-700 whitespace-nowrap">${t.owner}</td>
+                <td class="py-3.5 px-4 whitespace-nowrap">${renderStatusBadge(t.status)}</td>
+                <td class="py-3.5 px-4 text-xs text-slate-500 whitespace-nowrap">${t.deadline}</td>
+                <td class="py-3.5 px-4 text-right whitespace-nowrap" onclick="event.stopPropagation()">
+                  <button onclick="openDetailDrawer('${t.id}')" class="text-xs font-medium text-brand-600 hover:text-brand-700 px-2 py-1 rounded hover:bg-brand-50 transition-colors">查看</button>
+                  <button onclick="openDeleteModal('${t.id}')" class="text-xs font-medium text-red-600 hover:text-red-700 px-2 py-1 rounded hover:bg-red-50 transition-colors ml-1">删除</button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>`;
+      lucide.createIcons();
+    }
+
+    // ==================== 详情抽屉逻辑 ====================
+    function openDetailDrawer(id) {
+      const task = tasks.find(t => t.id === id);
+      if (!task) return;
+      activeDrawerTaskId = id;
+
+      document.getElementById('drawerId').textContent = task.id;
+      document.getElementById('drawerStatusBadge').innerHTML = renderStatusBadge(task.status);
+      document.getElementById('drawerTitle').textContent = task.device;
+      document.getElementById('drawerLevel').innerHTML = renderLevelBadge(task.level);
+      document.getElementById('drawerStation').textContent = task.station;
+      document.getElementById('drawerOwner').textContent = task.owner;
+      document.getElementById('drawerDeadline').textContent = task.deadline;
+      document.getElementById('drawerDesc').textContent = task.desc;
+
+      // 渲染时间轴
+      document.getElementById('drawerTimeline').innerHTML = task.timeline.map((item, idx) => `
+        <li class="pl-5 relative">
+          <span class="absolute -left-[7px] top-1 w-3 h-3 rounded-full border-2 border-white ${idx === task.timeline.length - 1 ? 'bg-brand-500 ring-4 ring-brand-50' : 'bg-slate-300'}"></span>
+          <div class="text-xs text-slate-400">${item.time} · <span class="text-slate-600 font-medium">${item.actor}</span></div>
+          <div class="text-sm text-slate-700 mt-0.5">${item.action}</div>
+        </li>
+      `).join('');
+
+      // 渲染底部动作按钮
+      const actionBox = document.getElementById('drawerActionButtons');
+      if (task.status === '已闭环') {
+        actionBox.innerHTML = `<span class="text-xs text-emerald-600 font-medium inline-flex items-center gap-1"><i data-lucide="check-circle" class="w-4 h-4"></i>该工单已完成闭环归档</span>`;
+      } else {
+        actionBox.innerHTML = `
+          <button onclick="toggleRejectBox(true)" class="px-4 py-2 text-sm border border-amber-300 text-amber-700 hover:bg-amber-50 rounded-lg font-medium transition-colors">驳回重派</button>
+          <button onclick="closeTaskNow()" class="px-4 py-2 text-sm bg-brand-500 hover:bg-brand-600 text-white rounded-lg font-medium shadow-sm transition-colors">确认闭环</button>
+        `;
+      }
+
+      toggleRejectBox(false);
+      const drawer = document.getElementById('detailDrawer');
+      drawer.classList.remove('hidden');
+      requestAnimationFrame(() => drawer.classList.add('drawer-open'));
+      lucide.createIcons();
+    }
+
+    function closeDetailDrawer() {
+      const drawer = document.getElementById('detailDrawer');
+      drawer.classList.remove('drawer-open');
+      setTimeout(() => drawer.classList.add('hidden'), 220);
+      activeDrawerTaskId = null;
+    }
+
+    function toggleRejectBox(show) {
+      const box = document.getElementById('rejectBox');
+      box.classList.toggle('hidden', !show);
+      if (show) document.getElementById('rejectReason').focus();
+    }
+
+    function confirmReject() {
+      const reason = document.getElementById('rejectReason').value.trim();
+      if (!reason) {
+        showToast('请先填写驳回说明', 'error');
+        return;
+      }
+      const task = tasks.find(t => t.id === activeDrawerTaskId);
+      if (!task) return;
+      task.status = '处理中';
+      task.timeline.push({
+        time: formatNow(),
+        actor: '陈志强（运维一班班长）',
+        action: `驳回重派：${reason}`
+      });
+      document.getElementById('rejectReason').value = '';
+      renderTable();
+      openDetailDrawer(task.id);
+      showToast(`工单 ${task.id} 已驳回并退回处理中`, 'info');
+    }
+
+    function closeTaskNow() {
+      const task = tasks.find(t => t.id === activeDrawerTaskId);
+      if (!task) return;
+      task.status = '已闭环';
+      task.timeline.push({
+        time: formatNow(),
+        actor: '陈志强（运维一班班长）',
+        action: '现场复核通过，确认闭环归档'
+      });
+      renderTable();
+      openDetailDrawer(task.id);
+      showToast(`工单 ${task.id} 已确认闭环！`, 'success');
+    }
+
+    // ==================== 新建任务弹窗 ====================
+    function openCreateModal(presetDevice = '', presetStation = '') {
+      const modal = document.getElementById('createModal');
+      document.getElementById('createForm').reset();
+      ['errDevice', 'errOwner', 'errDesc'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      if (presetDevice) document.getElementById('fDevice').value = presetDevice;
+      if (presetStation) document.getElementById('fStation').value = presetStation;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeCreateModal() {
+      const modal = document.getElementById('createModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function submitCreateForm(e) {
+      e.preventDefault();
+      const device = document.getElementById('fDevice').value.trim();
+      const station = document.getElementById('fStation').value;
+      const level = document.getElementById('fLevel').value;
+      const owner = document.getElementById('fOwner').value.trim();
+      const deadline = document.getElementById('fDeadline').value || '2026-12-22';
+      const desc = document.getElementById('fDesc').value.trim();
+
+      let valid = true;
+      document.getElementById('errDevice').classList.toggle('hidden', !!device);
+      if (!device) valid = false;
+      document.getElementById('errOwner').classList.toggle('hidden', !!owner);
+      if (!owner) valid = false;
+      document.getElementById('errDesc').classList.toggle('hidden', !!desc);
+      if (!desc) valid = false;
+      if (!valid) return;
+
+      const newId = `XJ-20261218-00${seqCounter++}`;
+      tasks.unshift({
+        id: newId,
+        device,
+        station,
+        level,
+        owner,
+        status: '处理中',
+        deadline,
+        desc,
+        timeline: [
+          { time: formatNow(), actor: '陈志强（运维一班班长）', action: `新建巡检工单并指派给 ${owner}` }
+        ]
+      });
+
+      protoState = 'normal';
+      updateProtoButtons();
+      closeCreateModal();
+      switchPage('orders');
+      renderTable();
+      showToast(`已成功创建巡检工单 ${newId}`, 'success');
+    }
+
+    // ==================== 删除二次确认弹窗 ====================
+    function openDeleteModal(id) {
+      const task = tasks.find(t => t.id === id);
+      if (!task) return;
+      pendingDeleteTaskId = id;
+      document.getElementById('deleteModalText').textContent = `删除后工单「${task.id} - ${task.device}」将从当前列表中移除且不可撤销。`;
+      const modal = document.getElementById('deleteModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeDeleteModal() {
+      pendingDeleteTaskId = null;
+      const modal = document.getElementById('deleteModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmDeleteTask() {
+      if (!pendingDeleteTaskId) return;
+      const targetId = pendingDeleteTaskId;
+      tasks = tasks.filter(t => t.id !== targetId);
+      closeDeleteModal();
+      if (activeDrawerTaskId === targetId) closeDetailDrawer();
+      renderTable();
+      showToast(`工单 ${targetId} 删除成功`, 'success');
+    }
+
+    // ==================== 次级页面渲染：设备台账 & 统计 ====================
+    function renderDevices() {
+      const healthStyle = {
+        '正常': 'bg-emerald-50 text-emerald-700',
+        '需关注': 'bg-amber-50 text-amber-700',
+        '缺陷处理中': 'bg-sky-50 text-sky-700',
+        '告警': 'bg-red-50 text-red-700'
+      };
+      document.getElementById('deviceGrid').innerHTML = devices.map(d => `
+        <div class="border border-slate-200 rounded-xl p-4 hover:border-brand-500/50 transition-colors flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs text-slate-400">${d.code}</span>
+              <span class="text-xs px-2 py-0.5 rounded-full font-medium ${healthStyle[d.health]}">${d.health}</span>
+            </div>
+            <div class="text-sm font-semibold text-slate-900 mt-1.5">${d.name}</div>
+            <div class="text-xs text-slate-500 mt-1">实时工况：${d.temp} · 最近巡检 ${d.lastCheck}</div>
+          </div>
+          <button onclick="openCreateModal('${d.name}', '${d.station}')" class="w-full py-1.5 text-xs font-medium text-brand-600 bg-brand-50 hover:bg-brand-100 rounded-lg transition-colors">
+            针对此设备发起巡检派单
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function renderAnalytics() {
+      const total = Math.max(tasks.length, 1);
+      const levels = [
+        { label: '紧急缺陷', key: '紧急', color: 'bg-red-500' },
+        { label: '重要缺陷', key: '重要', color: 'bg-orange-500' },
+        { label: '一般缺陷', key: '一般', color: 'bg-blue-500' }
+      ];
+      document.getElementById('levelBars').innerHTML = levels.map(l => {
+        const count = tasks.filter(t => t.level === l.key).length;
+        const pct = Math.round((count / total) * 100);
+        return `
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="text-slate-600 font-medium">${l.label}</span>
+              <span class="text-slate-500">${count} 条（${pct}%）</span>
+            </div>
+            <div class="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div class="${l.color} h-full rounded-full transition-all" style="width:${pct}%"></div>
+            </div>
+          </div>`;
+      }).join('');
+
+      const statuses = [
+        { label: '待派单', color: 'bg-amber-500' },
+        { label: '处理中', color: 'bg-sky-500' },
+        { label: '待复核', color: 'bg-indigo-500' },
+        { label: '已闭环', color: 'bg-emerald-500' }
+      ];
+      document.getElementById('statusBars').innerHTML = statuses.map(s => {
+        const count = tasks.filter(t => t.status === s.label).length;
+        const pct = Math.round((count / total) * 100);
+        return `
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="text-slate-600 font-medium">${s.label}</span>
+              <span class="text-slate-500">${count} 条（${pct}%）</span>
+            </div>
+            <div class="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div class="${s.color} h-full rounded-full transition-all" style="width:${pct}%"></div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // ==================== 原型边界状态切换 & Toast ====================
+    function setProtoState(state) {
+      protoState = state;
+      updateProtoButtons();
+      renderTable();
+    }
+
+    function updateProtoButtons() {
+      document.querySelectorAll('.pstate-btn').forEach(btn => {
+        const active = btn.dataset.pstate === protoState;
+        btn.classList.toggle('bg-brand-500', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('font-medium', active);
+        btn.classList.toggle('text-slate-300', !active);
+      });
+    }
+
+    function showToast(message, type = 'success') {
+      const styles = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-red-600 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-lg shadow-lg text-xs font-medium flex items-center gap-2 transition-all duration-300 translate-y-0 opacity-100 ${styles[type] || styles.info}`;
+      el.textContent = message;
+      document.getElementById('toastContainer').appendChild(el);
+      setTimeout(() => {
+        el.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 2600);
+    }
+
+    function formatNow() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    // 初始化渲染
+    renderTable();
+    lucide.createIcons();
+  </script>
+</body>
+</html>
